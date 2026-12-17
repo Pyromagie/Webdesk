@@ -4,7 +4,11 @@ import { chmodSync, closeSync, writeSync } from 'node:fs';
 import http from 'node:http';
 import express from 'express';
 import { files } from './files.js';
+import { preview } from './preview.js';
+import { search } from './search.js';
 import { handleUpgrade, terminals } from './terminals.js';
+import { transfer } from './transfer.js';
+import { trash } from './trash.js';
 
 const READY_FD = 3;
 const [, , socketPath] = process.argv;
@@ -18,7 +22,10 @@ process.umask(0o022);
 
 const app = express();
 app.disable('x-powered-by');
-app.use('/api', files);
+app.use('/api', files, transfer);
+app.use('/api/trash', trash);
+app.use('/api/search', search);
+app.use('/api/preview', preview);
 app.use('/api/term', terminals);
 app.use((error, req, res, _next) => {
   if (!error.status) console.error(error);

@@ -1,5 +1,6 @@
 // Uploads from the file picker or by drag and drop, including whole folders.
-import { sessionLost } from './api.js';
+import { api, reasonFor, sessionLost } from './api.js';
+import { conflictDialog } from './dialog.js';
 import { toast } from './dom.js';
 
 /** Collects [{ file, name }] from a drop; name contains the path inside dropped folders. */
@@ -26,13 +27,24 @@ async function collect(entry, prefix, found) {
 }
 
 /** Uploads [{ file, name }] into a folder and shows the progress. Resolves when finished or failed. */
-export function upload(folder, list) {
-  if (!list.length) return Promise.resolve();
+export async function upload(folder, list) {
+  if (!list.length) return;
+  let conflict = '';
+  try {
+    const { taken } = await api('/api/upload/check', { path: folder, names: list.map(({ name }) => name) });
+    if (taken.length) conflict = await conflictDialog(taken);
+  } catch (error) {
+    return toast('Hochladen fehlgeschlagen: ' + reasonFor(error), 5000, 'err');
+  }
+  if (conflict !== null) await send(folder, list, conflict);
+}
+
+function send(folder, list, conflict) {
   const form = new FormData();
   for (const { file, name } of list) form.append('f', file, name);
 
   const request = new XMLHttpRequest(); // fetch() cannot report upload progress
-  request.open('POST', '/api/upload?path=' + encodeURIComponent(folder));
+  request.open('POST', `/api/upload?path=${encodeURIComponent(folder)}&conflict=${conflict}`);
   request.upload.onprogress = ({ loaded, total }) => {
     const percent = Math.round((100 * loaded) / total);
     toast(`Lade hoch… ${percent}% (${list.length} ${list.length === 1 ? 'Datei' : 'Dateien'})`, 0);

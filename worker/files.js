@@ -1,4 +1,4 @@
-// File API: list, read, write, upload, download, rename, delete.
+// File API: list, read, write, upload, download, rename, delete for good.
 import { spawn } from 'node:child_process';
 import { constants, createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -6,45 +6,14 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import Busboy from 'busboy';
 import express from 'express';
+import { HOME, HttpError, describe, exists, freePath, resolvePath, resolvePaths, route } from './paths.js';
 
-const HOME = process.env.HOME;
 const MAX_EDITOR_BYTES = 5 * 1024 * 1024;
-
-class HttpError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-const STATUS_BY_CODE = { ENOENT: 404, EACCES: 403, EPERM: 403, EEXIST: 409 };
-
-/** Wraps a route: errors become JSON like { error: 'EACCES' }, which the frontend knows. */
-const route = (handler) => async (req, res) => {
-  try {
-    await handler(req, res);
-  } catch (error) {
-    if (res.headersSent) return res.destroy();
-    res.status(error.status ?? STATUS_BY_CODE[error.code] ?? 500).json({ error: error.code ?? error.message });
-  }
-};
-
-/** Turns a path from the browser into an absolute one; relative paths and ~ start at the home directory. */
-export function resolvePath(input) {
-  if (typeof input !== 'string' || !input) throw new HttpError(400, 'Pfad fehlt');
-  return path.resolve(HOME, input.replace(/^~(?=$|\/)/, HOME));
-}
 
 /** Target of an uploaded file. Folder uploads keep their structure but can never leave `dir`. */
 export function uploadTarget(dir, name) {
   return path.join(dir, path.join('/', name));
 }
-
-const exists = (file) =>
-  fs.lstat(file).then(
-    () => true,
-    () => false,
-  );
 
 const json = express.json({ limit: '1mb' });
 export const files = express.Router();
@@ -53,16 +22,7 @@ files.get(
   '/list',
   route(async (req, res) => {
     const dir = resolvePath(req.query.path || HOME);
-    const describe = async (name) => {
-      const file = path.join(dir, name);
-      try {
-        const info = await fs.stat(file).catch(() => fs.lstat(file)); // lstat: show broken links too
-        return { name, dir: info.isDirectory(), size: info.size, mtime: info.mtimeMs };
-      } catch {
-        return null; // deleted in the meantime
-      }
-    };
-    const items = await Promise.all((await fs.readdir(dir)).map(describe));
+    const items = await Promise.all((await fs.readdir(dir)).map((name) => describe(path.join(dir, name))));
     res.json({ path: dir, home: HOME, items: items.filter(Boolean) });
   }),
 );
@@ -84,16 +44,32 @@ files.get(
   }),
 );
 
+/** Which of these uploads would replace something? */
+files.post(
+  '/upload/check',
+  express.json({ limit: '16mb' }),
+  route(async (req, res) => {
+    const dir = resolvePath(req.body?.path);
+    if (!Array.isArray(req.body.names)) throw new HttpError(400, 'Name fehlt');
+    const names = req.body.names.map(String);
+    const isTaken = await Promise.all(names.map((name) => exists(uploadTarget(dir, name))));
+    res.json({ taken: names.filter((_, index) => isTaken[index]) });
+  }),
+);
+
+// conflict=overwrite replaces files, conflict=rename keeps both; otherwise a taken name is an error
 files.post(
   '/upload',
   route(async (req, res) => {
     const dir = resolvePath(req.query.path);
+    const { conflict } = req.query;
     const form = Busboy({ headers: req.headers, preservePath: true, defParamCharset: 'utf8' });
     const jobs = [];
     const save = async (stream, name) => {
-      const target = uploadTarget(dir, name);
+      let target = uploadTarget(dir, name);
       await fs.mkdir(path.dirname(target), { recursive: true });
-      const output = createWriteStream(target);
+      if (conflict === 'rename') target = await freePath(path.dirname(target), path.basename(target));
+      const output = createWriteStream(target, { flags: conflict === 'overwrite' ? 'w' : 'wx' });
       let opened = false;
       output.once('open', () => (opened = true));
       try {
@@ -197,8 +173,7 @@ files.post(
   '/delete',
   json,
   route(async (req, res) => {
-    if (!Array.isArray(req.body?.paths)) throw new HttpError(400, 'Pfad fehlt');
-    const targets = req.body.paths.map(resolvePath);
+    const targets = resolvePaths(req.body?.paths);
     if (targets.some((file) => file === '/' || file === HOME)) {
       throw new HttpError(403, 'Der persönliche Ordner lässt sich nicht löschen');
     }

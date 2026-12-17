@@ -13,6 +13,17 @@ export const passwordDialog = async (options) =>
 
 const PASSWORD_INPUT = { type: 'password', autocomplete: 'current-password' };
 
+/** Asks what to do about names that are already taken. Resolves to 'overwrite', 'rename' or null. */
+export async function conflictDialog(names) {
+  const title = names.length === 1 ? `„${names[0]}“ gibt es hier schon` : `${names.length} Namen gibt es hier schon`;
+  const more = names.length > 5 ? `\n… und ${names.length - 5} weitere` : '';
+  const list = names.length > 1 ? names.slice(0, 5).join('\n') + more + '\n\n' : '';
+  const text = list + 'Überschreiben ersetzt gleichnamige Dateien, Ordner werden zusammengeführt.';
+  const answer = await openDialog({ title, text, ok: 'Überschreiben', danger: true, other: 'Beide behalten' });
+  if (answer === 'other') return 'rename';
+  return answer ? 'overwrite' : null;
+}
+
 /**
  * Optional parts: `content` is an element shown above the input, `input` sets properties of the input,
  * `error` is shown in red, `other` labels a third button, `cancel: false` leaves out the cancel button.

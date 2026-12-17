@@ -2,7 +2,7 @@
 
 Dateien, Terminals und ein Texteditor für deinen Linux-Rechner, im Browser.
 
-- **Dateien:** durchsuchen, hoch- und herunterladen (auch ganze Ordner), umbenennen, löschen
+- **Dateien:** hoch- und herunterladen (auch ganze Ordner), kopieren, verschieben, umbenennen, suchen; Vorschau für Bilder, Videos, Musik und PDFs; Gelöschtes landet im Papierkorb
 - **Terminals:** beliebig viele, frei nebeneinander und untereinander anordnen; sie laufen weiter, wenn du den Browser schließt
 - **Editor:** Monaco (der Editor aus VS Code) mit Tabs und Syntaxfarben
 
@@ -43,6 +43,18 @@ Stehen in `/etc/webdesk.conf`. Nach Änderungen: `sudo systemctl restart webdesk
 | `MIN_UID`             | `1000`      | Benutzer mit kleinerer UID dürfen sich nicht anmelden      |
 
 Hinter einem Reverse Proxy muss dieser den `Host`-Header unverändert weitergeben und WebSockets unterstützen.
+
+## Tasten in der Dateiliste
+
+| Taste                      | Wirkung                                 |
+| -------------------------- | --------------------------------------- |
+| `Strg+C` `Strg+X` `Strg+V` | Kopieren, ausschneiden, einfügen        |
+| `Strg+A`                   | Alles auswählen                         |
+| `Strg+F`                   | Im Ordner und allen Unterordnern suchen |
+| `Enter`, `F2`              | Öffnen, umbenennen                      |
+| `Entf`, `Umschalt+Entf`    | In den Papierkorb, endgültig löschen    |
+
+Der Papierkorb ist derselbe wie auf dem Linux-Desktop (`~/.local/share/Trash`).
 
 ## Zwei-Faktor-Anmeldung
 

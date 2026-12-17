@@ -150,12 +150,23 @@ const check = (name, ok, info = '') => {
     await row('neu').waitFor();
     check('Umbenennen', fs.existsSync(path.join(abs, 'neu')) && !fs.existsSync(path.join(abs, 'alt')));
     await row('neu').click();
-    await answer(() => fbtn('#files', 'Löschen').click(), false);
-    await p.waitForTimeout(300);
-    check('Löschen abbrechen lässt den Ordner stehen', fs.existsSync(path.join(abs, 'neu')));
-    await answer(() => fbtn('#files', 'Löschen').click(), true);
+    await p.keyboard.press('Shift+Delete');
+    await p.locator('.wd-dlg button', { hasText: 'Abbrechen' }).click();
+    check('Endgültig löschen abbrechen lässt den Ordner stehen', fs.existsSync(path.join(abs, 'neu')));
+    await fbtn('#files', 'Löschen').click();
     await row('neu').waitFor({ state: 'detached' });
     check('Löschen', !fs.existsSync(path.join(abs, 'neu')));
+    await p.locator('#files .side .wd-trash').click();
+    await row('neu').click();
+    await shot('03-papierkorb');
+    await fbtn('#files', 'Auswahl dorthin').click();
+    await row('neu').waitFor({ state: 'detached' });
+    check('Papierkorb: wiederherstellen', fs.existsSync(path.join(abs, 'neu')));
+    await fbtn('#files', 'Zurück').click();
+    await row('neu').click();
+    await answer(() => p.keyboard.press('Shift+Delete'), true);
+    await row('neu').waitFor({ state: 'detached' });
+    check('Endgültig löschen', !fs.existsSync(path.join(abs, 'neu')));
 
     // Hochladen
     const up = path.join(import.meta.dirname, 'upload-probe.txt');
@@ -164,7 +175,85 @@ const check = (name, ok, info = '') => {
     await fc.setFiles(up);
     await row('upload-probe.txt').waitFor();
     check('Hochladen', fs.readFileSync(path.join(abs, 'upload-probe.txt'), 'utf8') === 'probe\n');
+    const uploadAgain = async (text, button) => {
+      fs.writeFileSync(up, text);
+      const [chooser] = await Promise.all([p.waitForEvent('filechooser'), fbtn('#files', 'Dateien auswählen').click()]);
+      await chooser.setFiles(up);
+      await p.locator('.wd-dlg button', { hasText: button }).click();
+      await p.locator('.wd-dlg').waitFor({ state: 'detached' });
+      await p.waitForTimeout(400);
+      return fs.readFileSync(path.join(abs, 'upload-probe.txt'), 'utf8');
+    };
+    check('Hochladen fragt vor dem Überschreiben', (await uploadAgain('neu', 'Abbrechen')) === 'probe\n');
+    check(
+      'Hochladen: beide behalten',
+      (await uploadAgain('neu', 'Beide behalten')) === 'probe\n' &&
+        fs.readFileSync(path.join(abs, 'upload-probe (2).txt'), 'utf8') === 'neu',
+    );
+    check('Hochladen: überschreiben', (await uploadAgain('neu', 'Überschreiben')) === 'neu');
     fs.unlinkSync(up);
+
+    // Kopieren, ausschneiden, einfügen
+    await answer(() => fbtn('#files', 'Neuer Ordner').click(), 'ziel');
+    await row('upload-probe.txt').click();
+    await p.keyboard.press('Control+c');
+    await p.keyboard.press('Control+v');
+    await row('upload-probe (3).txt').waitFor();
+    check('Kopieren im selben Ordner', true);
+    await row('ziel').dblclick();
+    await p.waitForFunction(() => document.querySelector('#files .crumbs').innerText.includes('ziel'));
+    await fbtn('#files', 'Hier einfügen').click();
+    await row('upload-probe.txt').waitFor();
+    check('In anderen Ordner kopieren', fs.existsSync(path.join(abs, 'upload-probe.txt')));
+    await fbtn('#files', 'Zurück').click();
+    await row('upload-probe.txt').click();
+    await p.keyboard.press('Control+x');
+    check('Ausgeschnittenes ist blass', (await p.locator('#files .row.wd-cut').count()) === 1);
+    await row('ziel').dblclick();
+    await p.waitForFunction(() => document.querySelector('#files .crumbs').innerText.includes('ziel'));
+    await p.locator('#files .list').click({ position: { x: 200, y: 120 } });
+    await p.keyboard.press('Control+v');
+    await p.locator('.wd-dlg').waitFor();
+    await shot('03-konflikt');
+    await p.locator('.wd-dlg button', { hasText: 'Überschreiben' }).click();
+    await p.waitForFunction(() => document.querySelector('#toast').textContent === 'Verschoben');
+    check('Ausschneiden und überschreiben', !fs.existsSync(path.join(abs, 'upload-probe.txt')));
+    await fbtn('#files', 'Zurück').click();
+    await row('ziel').waitFor();
+
+    // Suche
+    await p.locator('#files .list').click({ position: { x: 200, y: 5 } });
+    await fbtn('#files', 'Suchen').click();
+    await p.keyboard.type('PROBE.TXT');
+    await row('upload-probe.txt').waitFor();
+    check(
+      'Suche findet Dateien in Unterordnern',
+      (await p.locator('#files .row').count()) === 1 &&
+        (await p.locator('#files .row .wd-where').innerText()) === 'ziel',
+    );
+    await shot('03-suche');
+    await p.locator('#files .wd-search').press('Escape');
+    await row('ziel').waitFor();
+    check('Esc beendet die Suche', await p.locator('#files .crumbs').isVisible());
+
+    // Vorschau
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    fs.writeFileSync(path.join(abs, 'bild.png'), Buffer.from(png, 'base64'));
+    fs.writeFileSync(path.join(abs, 'bild2.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>');
+    await fbtn('#files', 'Zurück').click();
+    await fbtn('#files', 'Wieder').click();
+    await row('bild.png').dblclick();
+    const loaded = (width) =>
+      p.waitForFunction((w) => document.querySelector('.wd-stage img')?.naturalWidth === w, width);
+    await loaded(1);
+    await p.keyboard.press('ArrowRight');
+    await loaded(9);
+    check('Vorschau mit Pfeiltasten', (await p.locator('.wd-preview b').innerText()) === 'bild2.svg');
+    await p.keyboard.press('Escape');
+    check('Esc schließt die Vorschau', (await p.locator('.wd-preview').count()) === 0);
+    for (const name of ['bild.png', 'bild2.svg', 'upload-probe (2).txt', 'upload-probe (3).txt']) {
+      fs.rmSync(path.join(abs, name));
+    }
 
     // Strg-/Umschalt-Auswahl
     for (const n of ['a.txt', 'b.txt', 'c.txt']) fs.writeFileSync(path.join(abs, n), n);
@@ -441,7 +530,8 @@ const check = (name, ok, info = '') => {
   await p.click('#logout');
   await p.waitForSelector('#login:not([hidden])');
   check('Abmelden', true);
-  check('Keine Fehler in der Browser-Konsole', errors.length === 0, errors.slice(0, 5).join(' | '));
+  const unexpected = errors.filter((text) => !text.includes('409')); // the server asks before overwriting
+  check('Keine Fehler in der Browser-Konsole', unexpected.length === 0, unexpected.slice(0, 5).join(' | '));
 
   // ---------- Zwei-Faktor-Anmeldung (wird am Ende wieder ausgeschaltet) ----------
   const login = async () => {
