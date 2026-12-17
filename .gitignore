@@ -2,3 +2,4 @@ node_modules/
 public.orig-*/
 *.log
 .env
+dist/

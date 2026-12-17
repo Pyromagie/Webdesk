@@ -1,0 +1,11 @@
+{
+  "name": "webdesk-ui-test",
+  "private": true,
+  "scripts": {
+    "test": "node ui.test.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.0"
+  },
+  "type": "module"
+}
