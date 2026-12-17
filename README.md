@@ -78,3 +78,7 @@ Ein Release entsteht durch einen Tag: `git tag v1.0.0 && git push origin v1.0.0`
 | `worker/`  | Datei-API und Terminals, läuft als angemeldeter Benutzer |
 | `public/`  | Oberfläche (JavaScript-Module ohne Build-Schritt)        |
 | `test/`    | Tests                                                    |
+
+## Lizenz
+
+[GPL-3.0](LICENSE). Mitgelieferte Schriften und Bibliotheken behalten ihre eigenen Lizenzen.

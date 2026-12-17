@@ -18,7 +18,7 @@ esac
 package='
 app=/build/webdesk
 mkdir -p "$app/bin" && cd "$app"
-cp -R /src/package.json /src/package-lock.json /src/server.js /src/gateway /src/worker /src/public .
+cp -R /src/LICENSE /src/package.json /src/package-lock.json /src/server.js /src/gateway /src/worker /src/public .
 npm ci --omit=dev --no-audit --no-fund
 cp "$(command -v node)" bin/node
 
