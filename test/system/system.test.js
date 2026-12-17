@@ -306,7 +306,7 @@ test('search', async () => {
   assert.deepEqual(await find('gibtsnicht'), [[], true]);
   assert.deepEqual(await find('geheim.txt', '', '/home'), [[], true], 'no access to other homes');
   assert.equal((await get(cookie, '/api/search?path=/&q=')).status, 400);
-  sh("su anna -c 'mkdir ~/viele && cd ~/viele && touch $(seq -f datei%g 600)'");
+  sh("su anna -c 'mkdir ~/viele && cd ~/viele && for n in $(seq 600); do : >datei$n; done'");
   const [many, complete] = await find('datei', '', '/home/anna/viele');
   assert.deepEqual([many.length, complete], [500, false]);
 });
