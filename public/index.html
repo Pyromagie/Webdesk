@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebDesk</title>
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#12332b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%2312332b'/%3E%3Crect x='4' y='4' width='7' height='16' rx='1.6' fill='%23e2ab4b'/%3E%3Crect x='13' y='4' width='7' height='7' rx='1.6' fill='%23e2ab4b' opacity='.6'/%3E%3Crect x='13' y='13' width='7' height='7' rx='1.6' fill='%23e2ab4b' opacity='.32'/%3E%3C/svg%3E">
+<link rel="preload" href="/fonts/sans-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/xterm/css/xterm.css"><link rel="stylesheet" href="/monaco/vs/editor/editor.main.css"><link rel="stylesheet" href="/style.css"></head>
+<body>
+<div id="login" hidden><form id="lf">
+ <div class="wd-brand"><span class="wd-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="9" height="20" rx="2"/><rect x="13" y="2" width="9" height="9" rx="2" opacity=".6"/><rect x="13" y="13" width="9" height="9" rx="2" opacity=".32"/></svg></span><h1>WebDesk</h1></div>
+ <p class="wd-lead">Melde dich mit deinem Linux-Konto an.</p>
+ <label class="wd-field"><span>Benutzer</span><input id="lu" autocomplete="username" spellcheck="false" autocapitalize="off" autofocus></label>
+ <label class="wd-field"><span>Passwort</span><input id="lp" type="password" autocomplete="current-password"></label>
+ <button class="wd-primary">Anmelden</button><p id="le" role="alert"></p></form></div>
+<div id="app" hidden>
+ <header><span class="wd-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="9" height="20" rx="2"/><rect x="13" y="2" width="9" height="9" rx="2" opacity=".6"/><rect x="13" y="13" width="9" height="9" rx="2" opacity=".32"/></svg></span><b>WebDesk</b><span class="sp"></span><button id="edbtn" hidden title="Editor wieder einblenden" data-ico="code"><span class="wd-lbl">Editor</span><span id="edcount" class="wd-badge"></span></button><span id="who"></span><button id="logout" title="Abmelden" data-ico="logout"><span class="wd-lbl">Abmelden</span></button></header>
+ <main>
+  <section id="files"></section>
+  <div id="split" title="Ziehen, um die Höhe zu ändern"></div>
+  <section id="terms"><div class="bar"><b>Terminals</b><span class="wd-hint">Kopfzeile ziehen, um ein Terminal neben oder unter ein anderes zu legen</span><span class="sp"></span><button id="newterm" title="Neues Terminal" data-ico="plus"><span class="wd-lbl">Neues Terminal</span></button></div><div id="stack"></div></section>
+ </main>
+</div>
+<div id="modal" hidden><div class="win"><div class="bar"><b>Dateien</b><span class="sp"></span><button id="mclose" title="Schließen (Esc)" data-ico="x"></button></div><div id="mfiles"></div></div></div>
+<div id="editor" hidden><div class="edwin"><div class="edtabs"><div class="tabs" id="tabs"></div><button id="edsave" title="Speichern (Strg+S)" data-ico="save"><span class="wd-lbl">Speichern</span></button><button id="edwrap" title="Zeilenumbruch ein- oder ausschalten" data-ico="wrap"><span class="wd-lbl">Umbruch</span></button><button id="edhide" title="Editor ausblenden (Tabs bleiben offen)" data-ico="minimize"></button><button id="edclose" title="Alle Tabs schließen" data-ico="x"></button></div><div id="edhost"></div><div class="edstat"><span id="edlang"></span><span id="edpos"></span><span class="sp"></span><span id="edmsg"></span></div></div></div>
+<div id="toast" role="status" hidden></div>
+<script src="/xterm/lib/xterm.js"></script><script src="/xterm-fit/lib/addon-fit.js"></script><script src="/app.js"></script>
+</body></html>
