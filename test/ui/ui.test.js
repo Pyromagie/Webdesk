@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { codeFor } from '../../gateway/totp.js';
 
 const URL_ = process.env.WD_URL || 'http://127.0.0.1:8700/';
 const USER = process.env.WD_USER,
@@ -441,6 +442,62 @@ const check = (name, ok, info = '') => {
   await p.waitForSelector('#login:not([hidden])');
   check('Abmelden', true);
   check('Keine Fehler in der Browser-Konsole', errors.length === 0, errors.slice(0, 5).join(' | '));
+
+  // ---------- Zwei-Faktor-Anmeldung (wird am Ende wieder ausgeschaltet) ----------
+  const login = async () => {
+    await p.fill('#lu', USER);
+    await p.fill('#lp', PASS);
+    await p.click('#lf button');
+  };
+  const confirm = async (title, value) => {
+    const dialog = p.locator('.wd-dlg', { hasText: title });
+    await dialog.waitFor();
+    if (value) await dialog.locator('input').fill(value);
+    await dialog.locator('button.wd-primary').click();
+  };
+  const step = (offset) => Math.floor(Date.now() / 30_000) + offset;
+  await login();
+  await p.waitForSelector('#app:not([hidden])');
+  await p.click('#who');
+  await confirm('Zwei-Faktor-Anmeldung ist aus');
+  await confirm('Passwort bestätigen', PASS + 'x');
+  await p.waitForSelector('.wd-dlg .wd-error');
+  check('2FA: falsches Passwort wird abgelehnt', true);
+  await confirm('Passwort bestätigen', PASS);
+  await p.waitForSelector('.wd-qr svg');
+  const base32 = (await p.locator('.wd-qr code').innerText()).replace(/\s/g, '');
+  const bits = [...base32].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'));
+  const secret = Buffer.from(
+    bits
+      .join('')
+      .match(/.{8}/g)
+      .map((byte) => parseInt(byte, 2)),
+  );
+  await shot('15-2fa-einrichten');
+  await confirm('Mit der App scannen', codeFor(secret, step(-1)));
+  await p.waitForSelector('.wd-codes');
+  const spare = (await p.locator('.wd-codes').innerText()).split('\n');
+  check('2FA: acht Ersatzcodes', spare.length === 8);
+  await confirm('Ersatzcodes aufbewahren');
+  await p.click('#logout');
+  await p.waitForSelector('#login:not([hidden])');
+  await login();
+  await p.waitForSelector('#lcf:not([hidden])');
+  await p.fill('#lc', '000000');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.querySelector('#le').textContent.includes('Code'));
+  check('2FA: falscher Code wird abgelehnt', await p.locator('#app').isHidden());
+  await p.fill('#lc', codeFor(secret, step(0)));
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('#app:not([hidden])');
+  check('2FA: Anmeldung mit Code', true);
+  await p.click('#who');
+  await confirm('Zwei-Faktor-Anmeldung ist an');
+  await confirm('Passwort bestätigen', PASS);
+  await confirm('Code aus der App oder Ersatzcode', spare[0]);
+  await p.waitForFunction(() => document.querySelector('#toast').textContent.includes('ist aus'));
+  check('2FA: ausschalten mit Ersatzcode', true);
+  await p.click('#logout');
 
   await b.close();
   const bad = results.filter((r) => !r.ok);

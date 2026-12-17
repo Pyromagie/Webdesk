@@ -11,6 +11,7 @@ import { after, before, test } from 'node:test';
 if (process.env.WEBDESK_SYSTEM_TEST !== '1') throw new Error('Nur im Wegwerf-Container ausführen (siehe oben)');
 
 const { WebSocket } = createRequire('/opt/webdesk/server.js')('ws');
+const { codeFor } = await import('/opt/webdesk/gateway/totp.js');
 
 const PORT = 8701;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -231,4 +232,68 @@ test('a swapped worker socket cannot redirect the gateway', async () => {
   secret.close();
   assert.equal(seen.length, 0, 'the gateway talked to a root-only socket');
   assert.ok(answers.every((answer) => answer.status === 200));
+});
+
+test('second factor: off by default, then needed for every login', async () => {
+  const codeNow = (secret, offset = 0) => {
+    const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'));
+    const key = Buffer.from(
+      bits
+        .join('')
+        .match(/.{8}/g)
+        .map((byte) => parseInt(byte, 2)),
+    );
+    return codeFor(key, Math.floor(Date.now() / 30_000) + offset);
+  };
+  const restart = async () => (await stopServer(), await startServer()); // forget the attempts
+  const loginWith = (code) => post('', '/api/login', { user: 'bert', password: PASSWORD, code });
+
+  await restart();
+  const { cookie } = await login('bert', PASSWORD);
+  assert.deepEqual(await (await get(cookie, '/api/2fa')).json(), { enabled: false, recoveryCodes: null });
+  assert.equal((await get('', '/api/2fa')).status, 401);
+  assert.equal((await post(cookie, '/api/2fa/setup', { password: 'falsch' })).status, 403);
+  assert.equal((await post(cookie, '/api/2fa/enable', { code: '000000' })).status, 409, 'not without the setup');
+  const { secret } = await (await post(cookie, '/api/2fa/setup', { password: PASSWORD })).json();
+  assert.equal((await post(cookie, '/api/2fa/enable', { code: 'abc' })).status, 403);
+  assert.equal((await login('bert', PASSWORD)).status, 200, 'still off without a right code');
+  const used = codeNow(secret, -1);
+  const { recoveryCodes } = await (await post(cookie, '/api/2fa/enable', { code: used })).json();
+  assert.equal(recoveryCodes.length, 8);
+
+  const file = '/var/lib/webdesk/two-factor.json';
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.throws(() => sh(`su bert -c "cat ${file}"`));
+
+  await restart();
+  const half = await loginWith(undefined);
+  assert.deepEqual([half.headers.get('set-cookie'), await half.json()], [null, { needCode: true }]);
+  assert.equal((await loginWith(used)).status, 401, 'a code works only once');
+  assert.equal((await post('', '/api/login', { user: 'bert', password: 'x', code: codeNow(secret) })).status, 401);
+  const full = await loginWith(codeNow(secret));
+  assert.equal(full.status, 200);
+  assert.match(full.headers.get('set-cookie'), /^wd=[0-9a-f]{64};/);
+  assert.equal((await loginWith(recoveryCodes[0])).status, 200);
+  assert.equal((await loginWith(recoveryCodes[0])).status, 401, 'a recovery code works only once');
+  assert.equal((await login('anna', PASSWORD)).status, 200, 'others are not affected');
+
+  await restart();
+  const again = (await loginWith(recoveryCodes[1])).headers.get('set-cookie').split(';')[0];
+  assert.equal((await post(again, '/api/2fa/disable', { password: PASSWORD, code: '1' })).status, 403);
+  assert.equal((await post(again, '/api/2fa/disable', { password: 'x', code: recoveryCodes[2] })).status, 403);
+  const answers = [];
+  for (let i = 0; i < 5; i++) answers.push((await loginWith('000000')).status);
+  assert.ok(answers.includes(429), 'guessing codes is slowed down');
+
+  await restart();
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').slice(0, -5));
+  assert.equal((await loginWith(undefined)).status, 500, 'a damaged file does not let anybody in');
+  fs.rmSync(file);
+  await restart();
+  const fresh = (await login('bert', PASSWORD)).cookie;
+  const next = await (await post(fresh, '/api/2fa/setup', { password: PASSWORD })).json();
+  assert.equal((await post(fresh, '/api/2fa/enable', { code: codeNow(next.secret) })).status, 200);
+  assert.equal((await login('bert', PASSWORD)).cookie, undefined);
+  assert.match(sh(`${process.execPath} /opt/webdesk/gateway/reset-2fa.js bert`), /ausgeschaltet/);
+  assert.ok((await login('bert', PASSWORD)).cookie);
 });

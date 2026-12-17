@@ -36,6 +36,10 @@
         <label class="wd-field"
           ><span>Passwort</span><input id="lp" type="password" autocomplete="current-password"
         /></label>
+        <label class="wd-field" id="lcf" hidden
+          ><span>Code aus deiner Authenticator-App</span
+          ><input id="lc" autocomplete="one-time-code" inputmode="numeric" spellcheck="false"
+        /></label>
         <button class="wd-primary">Anmelden</button>
         <p id="le" role="alert"></p>
       </form>
@@ -50,7 +54,7 @@
         ><b>WebDesk</b><span class="sp"></span
         ><button id="edbtn" hidden title="Editor wieder einblenden" data-ico="code">
           <span class="wd-lbl">Editor</span><span id="edcount" class="wd-badge"></span></button
-        ><span id="who"></span
+        ><button id="who"></button
         ><button id="logout" title="Abmelden" data-ico="logout"><span class="wd-lbl">Abmelden</span></button>
       </header>
       <main>

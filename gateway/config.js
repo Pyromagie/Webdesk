@@ -7,6 +7,7 @@ export const PORT = Number(process.env.PORT) || 8700;
 export const MIN_UID = Number(process.env.MIN_UID) || 1000; // system accounts below this are refused
 export const TLS_CERT = process.env.TLS_CERT || '';
 export const TLS_KEY = process.env.TLS_KEY || '';
+export const STATE_DIR = '/var/lib/webdesk';
 
 // Distributions install these in different directories.
 const findTool = (name) =>

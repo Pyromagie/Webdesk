@@ -283,7 +283,8 @@ button.wd-primary.wd-danger:hover:not(:disabled) {
   background: rgba(5, 12, 10, 0.8);
   backdrop-filter: blur(3px);
 }
-#le {
+#le,
+.wd-dlgbox .wd-error {
   margin: 0;
   color: var(--danger);
   font-size: 13px;
@@ -343,11 +344,9 @@ header button:hover:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 #who {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
   margin-left: 6px;
-  font-size: 13px;
+  padding: 0 6px;
 }
 .wd-ava {
   width: 24px;
@@ -1135,6 +1134,35 @@ main {
 .wd-dlgbtns button {
   height: 34px;
   padding: 0 14px;
+}
+
+/* ---------- Zwei-Faktor-Anmeldung ---------- */
+.wd-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.wd-qr svg {
+  width: 200px;
+  height: 200px;
+  border-radius: var(--r-ctl);
+  background: #fff;
+}
+.wd-qr code,
+.wd-codes {
+  font: 14px/1.7 var(--mono);
+  user-select: all;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.wd-codes {
+  margin: 0;
+  padding: 10px;
+  columns: 2;
+  background: var(--term);
+  border: 1px solid var(--line2);
+  border-radius: var(--r-ctl);
 }
 
 #toast {

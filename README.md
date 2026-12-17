@@ -44,6 +44,16 @@ Stehen in `/etc/webdesk.conf`. Nach Änderungen: `sudo systemctl restart webdesk
 
 Hinter einem Reverse Proxy muss dieser den `Host`-Header unverändert weitergeben und WebSockets unterstützen.
 
+## Zwei-Faktor-Anmeldung
+
+Ist zunächst aus. Jeder Benutzer kann sie für sich einschalten: oben rechts auf den eigenen Namen klicken und den QR-Code mit einer Authenticator-App scannen (z. B. Aegis oder Google Authenticator). Beim Anmelden fragt WebDesk dann zusätzlich nach dem Code aus der App. Dafür ist kein weiterer Dienst nötig, nur die Uhr des Rechners muss stimmen. Geschützt ist damit WebDesk, nicht SSH.
+
+Wer Handy und Ersatzcodes verloren hat, lässt sie von root ausschalten:
+
+```sh
+sudo /opt/webdesk/bin/node /opt/webdesk/gateway/reset-2fa.js BENUTZER
+```
+
 ## Entfernen
 
 ```sh

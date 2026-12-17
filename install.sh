@@ -220,7 +220,7 @@ uninstall() {
   stop_service
   if uses_systemd; then systemctl disable --quiet webdesk 2>/dev/null || true; fi
   if uses_openrc; then rc-update del webdesk default >/dev/null 2>&1 || true; fi
-  rm -rf "$APP" "$CONFIG" "$SYSTEMD_UNIT" "$OPENRC_SCRIPT" /run/webdesk /var/log/webdesk.log
+  rm -rf "$APP" "$CONFIG" "$SYSTEMD_UNIT" "$OPENRC_SCRIPT" /run/webdesk /var/lib/webdesk /var/log/webdesk.log
   if uses_systemd; then systemctl daemon-reload; fi
   say "WebDesk ist entfernt."
 }

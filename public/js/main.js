@@ -1,4 +1,5 @@
 // Start of the page: login, then files and terminals.
+import { showAccount } from './account.js';
 import { api } from './api.js';
 import { $, el, toast } from './dom.js';
 import { initFiles } from './files.js';
@@ -22,7 +23,7 @@ async function start() {
   currentUser = user;
   $('#app').hidden = false;
   $('#who').append(el('span', 'wd-ava', user[0].toUpperCase()), el('span', 'wd-lbl', user));
-  $('#who').title = `Angemeldet als ${user}`;
+  $('#who').title = `Angemeldet als ${user}. Klicken für die Zwei-Faktor-Anmeldung.`;
   document.title = `WebDesk – ${user}`;
   initFiles(home.replace(/\/+$/, '') || '/');
   await terminalFont(); // xterm measures its character size only once
@@ -38,22 +39,37 @@ function terminalFont() {
 }
 
 // ---------- login ----------
+/** The code field appears once the server asks for it, that is after the right password. */
+function showCodeField(visible) {
+  $('#lcf').hidden = !visible;
+  $('#lc').value = '';
+  if (visible) $('#lc').focus();
+}
+
+$('#lu').oninput = $('#lp').oninput = () => showCodeField(false);
+
 $('#lf').onsubmit = async (event) => {
   event.preventDefault();
   const user = $('#lu').value.trim();
+  $('#le').textContent = '';
   try {
-    await api('/api/login', { user, password: $('#lp').value });
+    const { needCode } = await api('/api/login', { user, password: $('#lp').value, code: $('#lc').value });
+    if (needCode) return showCodeField(true);
   } catch (error) {
     $('#le').textContent = error.message;
+    $('#lc').value = '';
     return;
   }
   if (user !== currentUser) return location.reload();
   $('#login').hidden = true;
   $('#login').classList.remove('wd-relogin');
   $('#lp').value = '';
+  showCodeField(false);
   dispatchEvent(new Event('wd-files-changed'));
   toast('Wieder angemeldet', 2500, 'ok');
 };
+
+$('#who').onclick = showAccount;
 
 $('#logout').onclick = async () => {
   await api('/api/logout', {});
@@ -69,6 +85,7 @@ addEventListener('wd-session-lost', () => {
   $('#lu').value = currentUser;
   $('#lp').value = '';
   $('#le').textContent = '';
+  showCodeField(false);
   $('#login').hidden = false;
   $('#lp').focus();
 });
