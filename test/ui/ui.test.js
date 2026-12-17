@@ -589,6 +589,67 @@ const check = (name, ok, info = '') => {
   check('2FA: ausschalten mit Ersatzcode', true);
   await p.click('#logout');
 
+  // ---------- Handy ----------
+  const phoneContext = await b.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
+  const phone = await phoneContext.newPage();
+  const touch = await phoneContext.newCDPSession(phone);
+  const finger = (type, x, y) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const files = ['eins.txt', 'zwei.txt'];
+  fs.mkdirSync(abs);
+  for (const name of files) fs.writeFileSync(path.join(abs, name), name);
+  try {
+    await phone.goto(URL_);
+    await phone.fill('#lu', USER);
+    await phone.fill('#lp', PASS);
+    await phone.tap('#lf button');
+    const entry = (name) => phone.locator('#files .row', { hasText: name });
+    await entry(dir).waitFor();
+    check('Handy: zeigt nur die Dateien', await phone.locator('#terms').isHidden());
+    await entry(dir).tap();
+    await entry('eins.txt').waitFor();
+    check('Handy: antippen öffnet', true);
+    const rowBox = await entry('eins.txt').boundingBox();
+    await finger('touchStart', rowBox.x + 90, rowBox.y + 20);
+    await phone.waitForTimeout(650);
+    await finger('touchEnd');
+    await entry('zwei.txt').tap();
+    check('Handy: lange drücken wählt aus', (await phone.locator('#files .row.sel').count()) === 2);
+    if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, '16-handy-dateien.png') });
+
+    await phone.tap('#views [data-view="terms"]');
+    const shells = await phone.locator('.tp').count();
+    await phone.tap('#newterm');
+    await phone.waitForFunction((n) => document.querySelectorAll('#termtabs button').length === n + 1, shells);
+    check('Handy: ein Terminal auf einmal', (await phone.locator('.tp.wd-current').count()) === 1);
+    await phone.waitForTimeout(800);
+    const screen = () => phone.locator('.tp.wd-current .xterm-rows').innerText();
+    await phone.keyboard.type('sleep 99\n');
+    await phone.locator('#keys button', { hasText: /^Strg$/ }).tap();
+    await phone.keyboard.type('c');
+    await phone.keyboard.type('seq 300\n');
+    await phone.waitForFunction(() => document.querySelector('.tp.wd-current .xterm-rows').innerText.includes('300'));
+    check('Handy: Strg aus der Tastenleiste', true);
+    const box = await phone.locator('.tp.wd-current .tb').boundingBox();
+    const swipe = async (from, to) => {
+      await finger('touchStart', box.x + 100, box.y + from);
+      for (let i = 1; i <= 20; i++) await finger('touchMove', box.x + 100, box.y + from + ((to - from) * i) / 20);
+      await finger('touchEnd');
+      await phone.waitForTimeout(400);
+    };
+    await swipe(50, 350);
+    check('Handy: Terminal mit dem Finger scrollen', !(await screen()).includes('300'));
+    await swipe(350, 20);
+    await phone.keyboard.type('clear; printf "\\e[?1049h"; cat -v\n'); // a full-screen program gets arrow keys
+    await phone.waitForTimeout(300);
+    await swipe(300, 100);
+    check('Handy: Wischen in Vollbild-Programmen', (await screen()).includes('^[[B^[[B'));
+    if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, '17-handy-terminal.png') });
+    await phone.locator('.tp.wd-current .bar button').tap();
+  } finally {
+    fs.rmSync(abs, { recursive: true, force: true });
+  }
+
   await b.close();
   const bad = results.filter((r) => !r.ok);
   console.log(`\n${results.length - bad.length}/${results.length} bestanden`);

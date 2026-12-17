@@ -2,7 +2,7 @@
 <html lang="de">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
     <title>WebDesk</title>
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#12332b" />
@@ -62,7 +62,7 @@
         <div id="split" title="Ziehen, um die Höhe zu ändern"></div>
         <section id="terms">
           <div class="bar">
-            <b>Terminals</b
+            <b>Terminals</b><span id="termtabs"></span
             ><span class="wd-hint">Kopfzeile ziehen, um ein Terminal neben oder unter ein anderes zu legen</span
             ><span class="sp"></span
             ><button id="newterm" title="Neues Terminal" data-ico="plus">
@@ -70,8 +70,13 @@
             </button>
           </div>
           <div id="stack"></div>
+          <div id="keys"></div>
         </section>
       </main>
+      <nav id="views">
+        <button data-view="files" data-ico="folder">Dateien</button
+        ><button data-view="terms" data-ico="code">Terminals</button>
+      </nav>
     </div>
     <div id="modal" hidden>
       <div class="win">

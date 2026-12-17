@@ -1,10 +1,11 @@
 // Terminal tiles: drag a header onto another terminal to put it beside, above or below.
 import { FitAddon, Terminal } from './vendor.js';
 import { api } from './api.js';
-import { $, el, trackMouse } from './dom.js';
+import { $, el, trackPointer } from './dom.js';
 import { icon } from './icons.js';
 import { insertLeaf, leafIds, matches, removeLeaf } from './layout.js';
 import { MONO, TERMINAL_THEME } from './theme.js';
+import { applyControl, initTouchKeys } from './touch-keys.js';
 
 const DRAG_TYPE = 'text/wd-term';
 const RECONNECT_MS = 1500;
@@ -16,6 +17,7 @@ let counter = 0;
 
 class TerminalTile {
   #id;
+  number = ++counter;
   #body = el('div', 'tb');
   #dropZone = el('div', 'dz');
   #socket;
@@ -37,11 +39,12 @@ class TerminalTile {
     this.element = el('div', 'tp');
     this.#dropZone.hidden = true;
     this.element.append(this.#createHeader(), this.#body, this.#dropZone);
-    this.element.onmousedown = () => (focusedId = id);
+    this.element.onmousedown = () => setCurrent(id);
     this.#acceptDrops();
+    this.#scrollByTouch();
 
     this.#terminal.loadAddon(this.#fitAddon);
-    this.#terminal.onData((d) => this.#send({ t: 'i', d }));
+    this.#terminal.onData((d) => this.#send({ t: 'i', d: applyControl(d) }));
     this.#resizeObserver.observe(this.#body);
     this.#connect();
   }
@@ -49,7 +52,7 @@ class TerminalTile {
   #createHeader() {
     const header = el('div', 'bar');
     const title = el('span');
-    title.append(icon('grip'), el('span', '', `Terminal ${++counter}`));
+    title.append(icon('grip'), el('span', '', `Terminal ${this.number}`));
     title.title = 'Ziehen, um das Terminal zu verschieben';
     const close = el('button');
     close.append(icon('x'));
@@ -123,6 +126,30 @@ class TerminalTile {
     if (this.#socket.readyState === WebSocket.OPEN) this.#socket.send(JSON.stringify(message));
   }
 
+  // ----- touch -----
+  /** xterm ignores fingers. In full-screen programs such as less, arrow keys do the scrolling. */
+  #scrollByTouch() {
+    let lastY = null;
+    const end = () => (lastY = null);
+    this.#body.onpointerdown = ({ pointerType, clientY }) => (lastY = pointerType === 'touch' ? clientY : null);
+    this.#body.onpointerup = this.#body.onpointercancel = end;
+    this.#body.onpointermove = ({ clientY }) => {
+      if (lastY === null) return;
+      const rowHeight = $('.xterm-screen', this.#body).clientHeight / this.#terminal.rows;
+      const lines = Math.trunc((lastY - clientY) / rowHeight);
+      lastY -= lines * rowHeight; // the rest counts for the next movement
+      const isFullScreen = this.#terminal.buffer.active.type === 'alternate';
+      if (!isFullScreen) return this.#terminal.scrollLines(lines);
+      for (let i = 0; i < Math.abs(lines); i++) this.press({ arrow: lines < 0 ? 'A' : 'B' });
+    };
+  }
+
+  /** A key from the bar for touch screens. */
+  press(key) {
+    const prefix = this.#terminal.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[';
+    this.#send({ t: 'i', d: key.arrow ? prefix + key.arrow : key });
+  }
+
   // ----- display -----
   /** xterm can only be opened once its element is on the page. */
   open() {
@@ -166,6 +193,7 @@ function renderLayout() {
   if (tree) stack.append(createNode(tree));
   saveLayout();
   tiles.forEach((tile) => tile.open());
+  setCurrent(tiles.has(focusedId) ? focusedId : leafIds(tree)[0]);
   requestAnimationFrame(fitAll);
 }
 
@@ -181,7 +209,7 @@ function createNode(node) {
   node.kids.forEach((kid, index) => {
     if (index) {
       const gutter = el('div', `gut ${direction}`);
-      gutter.onmousedown = (event) => resize(event, node, index);
+      gutter.onpointerdown = (event) => resize(event, node, index);
       box.append(gutter);
     }
     box.append(createNode(kid));
@@ -199,7 +227,7 @@ function resize(event, node, index) {
   const start = isRow ? boxA.left : boxA.top;
   const size = (isRow ? boxB.right : boxB.bottom) - start;
   const total = a.w + b.w;
-  trackMouse((move) => {
+  trackPointer((move) => {
     const position = ((isRow ? move.clientX : move.clientY) - start) / size;
     a.w = total * Math.min(0.85, Math.max(0.15, position));
     b.w = total - a.w;
@@ -209,8 +237,22 @@ function resize(event, node, index) {
   }, saveLayout);
 }
 
-function focusTerminal(id) {
+/** The terminal used last. On phones it is the only one visible, with tabs for the others. */
+function setCurrent(id) {
   focusedId = id;
+  const tabs = leafIds(tree).map((tabId) => {
+    const tile = tiles.get(tabId);
+    tile.element.classList.toggle('wd-current', tabId === id);
+    const tab = el('button', tabId === id ? 'wd-on' : '', String(tile.number));
+    tab.setAttribute('aria-label', `Terminal ${tile.number}`);
+    tab.onclick = () => setCurrent(tabId);
+    return tab;
+  });
+  $('#termtabs').replaceChildren(...tabs);
+}
+
+function focusTerminal(id) {
+  setCurrent(id);
   requestAnimationFrame(() => tiles.get(id)?.focus());
 }
 
@@ -256,11 +298,12 @@ export async function initTerminals() {
 }
 
 $('#newterm').onclick = addTerminal;
+initTouchKeys((key) => tiles.get(focusedId)?.press(key));
 addEventListener('resize', fitAll);
-$('#split').onmousedown = (event) => {
+$('#split').onpointerdown = (event) => {
   event.preventDefault();
   const area = $('main').getBoundingClientRect();
-  trackMouse((move) => {
+  trackPointer((move) => {
     const percent = (100 * (move.clientY - area.top)) / area.height;
     $('#files').style.flex = `0 0 ${Math.min(85, Math.max(10, percent))}%`;
     $('#terms').style.flex = '1 1 0';

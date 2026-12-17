@@ -38,6 +38,14 @@ function terminalFont() {
   return Promise.race([loaded, timeout]).catch(() => {});
 }
 
+// ---------- phones: files or terminals, the stylesheet shows one of them ----------
+function showView(view) {
+  $('#app').dataset.view = view;
+  for (const button of $('#views').children) button.classList.toggle('wd-on', button.dataset.view === view);
+}
+for (const button of $('#views').children) button.onclick = () => showView(button.dataset.view);
+showView('files');
+
 // ---------- login ----------
 /** The code field appears once the server asks for it, that is after the right password. */
 function showCodeField(visible) {

@@ -438,6 +438,17 @@ main {
 }
 
 /* ---------- Terminal-Kacheln ---------- */
+#termtabs,
+#keys,
+#views,
+.tool .wd-touch {
+  display: none;
+}
+#split,
+.gut,
+.tb {
+  touch-action: none;
+}
 #stack {
   flex: 1;
   display: flex;
@@ -658,6 +669,7 @@ main {
   border-bottom: 1px solid var(--line);
 }
 .tool button {
+  flex: none;
   padding: 0 8px;
   min-width: 30px;
   background: transparent;
@@ -892,12 +904,27 @@ main {
     display: block;
   }
 }
-@container wdfm (max-width:780px) {
+@container wdfm (max-width:1000px) {
   .tool .wd-lbl {
     display: none;
   }
   .wd-sep {
     margin: 0 2px;
+  }
+}
+/* Pfad oder Suchfeld bekommt eine eigene Zeile, sobald die Knöpfe daneben nicht mehr passen */
+@container wdfm (max-width:680px) {
+  .tool {
+    flex-wrap: wrap;
+  }
+  .wd-sep {
+    display: none;
+  }
+  .crumbs,
+  .wd-search {
+    order: -1;
+    flex: 1 0 100%;
+    margin: 0 0 4px;
   }
 }
 @container wdfm (max-width:470px) {
@@ -1306,5 +1333,192 @@ main {
   }
   header button {
     padding: 0 8px;
+  }
+}
+
+/* ---------- Touch-Bildschirme: größere Ziele, Tastenleiste ---------- */
+@media (pointer: coarse) {
+  :where(#login, .wd-dlgbox) :where(input),
+  .wd-search {
+    font-size: 16px; /* darunter zoomt iOS beim Tippen hinein */
+  }
+  .row,
+  .side div {
+    height: 44px;
+  }
+  .row {
+    -webkit-touch-callout: none;
+  }
+  .row .dl {
+    display: none;
+  }
+  .wd-lhead .d {
+    margin-right: 0;
+  }
+  .tool button,
+  header button,
+  .wd-preview > .bar button,
+  .win > .bar button {
+    height: 40px;
+    min-width: 40px;
+  }
+  .tool {
+    flex-wrap: wrap;
+  }
+  .crumbs,
+  .wd-search {
+    order: -1;
+    flex: 1 0 100%;
+    height: 38px;
+    margin: 0 0 4px;
+  }
+  .tool .wd-touch:not(:disabled) {
+    display: inline-flex;
+  }
+  #terms > .bar {
+    height: 46px;
+  }
+  #newterm {
+    height: 38px;
+  }
+  .tp .bar {
+    height: 40px;
+  }
+  .tp .bar button {
+    width: 36px;
+    height: 36px;
+  }
+  .edtabs {
+    min-height: 46px;
+  }
+  .wd-dlgbtns button {
+    height: 42px;
+  }
+  #keys {
+    flex: none;
+    display: flex;
+    gap: 5px;
+    padding-top: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #keys button {
+    flex: 1 0 auto;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 8px;
+    background: var(--bg);
+    border-color: var(--edge);
+  }
+  #keys button.wd-on {
+    background: var(--acc);
+    color: var(--acc-ink);
+  }
+}
+
+/* ---------- Handy: entweder Dateien oder Terminals, ein Terminal auf einmal ---------- */
+@media (max-width: 560px), (max-height: 480px) and (pointer: coarse) {
+  #app[data-view='files'] #terms,
+  #app[data-view='terms'] #files,
+  #split,
+  #terms > .bar b,
+  .tool .wd-wide,
+  .tool .wd-sep,
+  .tool button:disabled,
+  .wd-has-sel .tool .wd-idle {
+    display: none;
+  }
+  #files,
+  #terms {
+    flex: 1 1 0 !important; /* der Teiler setzt sonst feste Werte */
+  }
+  #views {
+    flex: none;
+    display: flex;
+    gap: 6px;
+    padding-top: var(--gap);
+  }
+  #views button {
+    flex: 1;
+    height: 42px;
+    background: rgba(14, 21, 19, 0.55);
+    border-color: var(--edge);
+  }
+  #views button.wd-on {
+    background: var(--bg);
+    border-color: var(--sel-line);
+    color: var(--acc);
+  }
+
+  .fb {
+    flex-direction: column;
+  }
+  .side {
+    display: flex;
+    width: auto;
+    gap: 4px;
+    padding: 5px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .side div {
+    flex: none;
+    height: 36px;
+  }
+  .side .wd-lbl {
+    display: inline;
+  }
+  .side .wd-trash {
+    margin: 0;
+  }
+  #termtabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #termtabs button {
+    min-width: 38px;
+    height: 38px;
+    background: rgba(14, 21, 19, 0.55);
+    border-color: var(--edge);
+  }
+  #termtabs button.wd-on {
+    background: var(--bg);
+    border-color: var(--sel-line);
+    color: var(--acc);
+  }
+  #stack {
+    position: relative;
+  }
+  .tile {
+    display: contents;
+  }
+  .gut {
+    display: none;
+  }
+  .tp {
+    position: absolute;
+    inset: 0;
+    visibility: hidden; /* behält die Größe, anders als display: none */
+  }
+  .tp.wd-current {
+    visibility: visible;
+  }
+
+  .edwin {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .wd-stage {
+    padding: 8px;
+  }
+  #toast {
+    left: 16px;
+    bottom: 72px;
   }
 }

@@ -20,6 +20,7 @@ const PLACES = [
 ];
 const TRASH = 'trash:'; // used as a path; real ones start with a slash
 const SEARCH_DELAY_MS = 300;
+const LONG_PRESS_MS = 450;
 const BAD_NAME = 'Der Name darf keinen Schrägstrich enthalten und nicht „.“ oder „..“ sein.';
 
 const browsers = new Set();
@@ -275,13 +276,17 @@ class FileBrowser {
     buttons.hidden = add('eyeOff', 'Versteckte Dateien (Name beginnt mit einem Punkt) ein- oder ausblenden', () =>
       setShowHidden(!view.showHidden),
     );
+    buttons.clear = add('x', 'Auswahl aufheben', () => this.#select([]));
+    buttons.clear.classList.add('wd-touch');
+    // on phones these make room while something is selected
+    for (const name of ['newFolder', 'newFile', 'upload', 'search', 'hidden']) buttons[name].classList.add('wd-idle');
     if (this.#detailed) {
       buttons.grid = add('grid', 'Raster/Liste umschalten', () => {
         this.#grid = !this.#grid;
         this.render();
       });
     } else {
-      add('expand', 'Detaillierte Ansicht öffnen', openDetailed);
+      add('expand', 'Detaillierte Ansicht öffnen', openDetailed).classList.add('wd-wide');
     }
     return bar;
   }
@@ -544,6 +549,8 @@ class FileBrowser {
       row.classList.toggle('wd-cut', cut.has(row.dataset.path));
     });
     const buttons = this.#buttons;
+    this.#root.classList.toggle('wd-has-sel', this.#selected.size > 0);
+    buttons.clear.disabled = !this.#selected.size;
     buttons.back.disabled = !this.#back.length;
     buttons.forward.disabled = !this.#forward.length;
     for (const name of ['download', 'copy', 'cut', 'delete', 'restore', 'purge']) {
@@ -637,13 +644,42 @@ class FileBrowser {
       el('span', 'd', formatDate(item.mtime)),
       button,
     );
-    row.onclick = (event) => this.#clickRow(event, item.key, index);
-    row.ondblclick = () => this.#open(item);
+    this.#acceptClicks(row, item, index);
     if (item.dir && this.#isFolder) {
       row.ondragover = () => row.classList.add('drop');
       row.ondragleave = () => row.classList.remove('drop');
     }
     return row;
+  }
+
+  /**
+   * Mouse: a click selects, a double-click opens. Touch: a tap opens, a long press selects, and while
+   * something is selected taps add to it.
+   */
+  #acceptClicks(row, item, index) {
+    let isTouch = false;
+    let wasHeld = false;
+    let timer;
+    const toggle = () => this.#clickRow({ ctrlKey: true }, item.key, index);
+    row.onpointerdown = (event) => {
+      isTouch = event.pointerType === 'touch';
+      wasHeld = false;
+      clearTimeout(timer);
+      if (!isTouch) return;
+      timer = setTimeout(() => {
+        wasHeld = true;
+        toggle();
+      }, LONG_PRESS_MS);
+    };
+    row.onpointerup = row.onpointercancel = row.onpointerleave = () => clearTimeout(timer); // cancel: scrolling
+    row.oncontextmenu = (event) => isTouch && event.preventDefault();
+    row.onclick = (event) => {
+      if (!isTouch) return this.#clickRow(event, item.key, index);
+      if (wasHeld) return;
+      if (this.#selected.size || this.path === TRASH) toggle();
+      else this.#open(item);
+    };
+    row.ondblclick = () => isTouch || this.#open(item);
   }
 
   #clickRow(event, key, index) {

@@ -20,13 +20,15 @@ export function toast(message, ms = 2500, kind = 'info') {
   if (ms) toastTimer = setTimeout(() => (box.hidden = true), ms);
 }
 
-/** Follows the mouse until the button is released. */
-export function trackMouse(onMove, onEnd = () => {}) {
+/** Follows the mouse or finger until it is released. */
+export function trackPointer(onMove, onEnd = () => {}) {
   const end = () => {
-    removeEventListener('mousemove', onMove);
-    removeEventListener('mouseup', end);
+    removeEventListener('pointermove', onMove);
+    removeEventListener('pointerup', end);
+    removeEventListener('pointercancel', end);
     onEnd();
   };
-  addEventListener('mousemove', onMove);
-  addEventListener('mouseup', end);
+  addEventListener('pointermove', onMove);
+  addEventListener('pointerup', end);
+  addEventListener('pointercancel', end);
 }
